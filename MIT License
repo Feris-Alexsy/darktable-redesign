@@ -1,0 +1,15 @@
+
+---
+
+### Cara Menambahkan README ke Repositori GitHub
+
+1. Buka repositori **`darktable-studio`** di GitHub.
+2. Klik tombol **"Add a README"** (jika muncul di halaman utama), atau klik **"Add file" → "Create new file"**.
+3. Beri nama file: `README.md`.
+4. Salin seluruh isi di atas ke dalam editor.
+5. Di bagian bawah, tulis pesan commit: `Add project README and case study`.
+6. Klik **"Commit changes"**.
+
+Setelah itu, halaman utama repositori Anda akan langsung menampilkan README yang rapi dan profesional — siap dilihat perekrut atau pengunjung.
+
+Jika Anda ingin saya sesuaikan nadanya (lebih formal, lebih santai, atau ditambah screenshot placeholder), tinggal beri tahu.

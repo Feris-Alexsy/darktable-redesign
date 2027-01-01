@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>darktable studio — Modern RAW Workflow UI/UX</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#0E0E10',
+            panel: '#18181B',
+            surface: '#222226',
+            elevated: '#27272A',
+            borderSubtle: '#27272A',
+            textPrimary: '#F5F5F2',
+            textSecondary: '#A1A1AA',
+            textMuted: '#71717A',
+            accent: '#3B82F6',
+            accentHover: '#2563EB',
+            amberStar: '#F59E0B',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      background-color: #0E0E10;
+      color: #F5F5F2;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      margin: 0;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom thin dark scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272A;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3F3F46;
+    }
+    /* Custom precision range slider */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: #27272A;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #F5F5F2;
+      border: 2px solid #3B82F6;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+      background: #3B82F6;
+      border-color: #F5F5F2;
+    }
+    /* Subtle vignette overlay */
+    .vignette-layer {
+      pointer-events: none;
+      transition: opacity 0.1s ease;
+    }
+    /* Toast transition */
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-canvas text-textPrimary text-[13px] antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP NAVIGATION & WORKFLOW BAR (Height: 48px)                       -->
+  <!-- ===================================================================== -->
+  <header class="h-12 bg-panel border-b border-borderSubtle px-3 flex items-center justify-between shrink-0 z-30">
+    <!-- Left: Brand & Primary Import CTA -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2">
+        <div class="w-6 h-6 rounded-md bg-gradient-to-tr from-blue-600 via-indigo-500 to-amber-400 flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/>
+          </svg>
+        </div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="font-semibold tracking-tight text-textPrimary text-[14px]">darktable</span>
+          <span class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-elevated text-textSecondary tracking-wide">STUDIO</span>
+        </div>
+      </div>
+
+      <div class="h-4 w-[1px] bg-borderSubtle hidden sm:block"></div>
+
+      <!-- Primary Entry Point: Import -->
+      <button onclick="openImportModal()" class="flex items-center gap-1.5 bg-accent hover:bg-accentHover text-white font-medium px-3 py-1.5 rounded-md text-[12px] transition shadow-sm cursor-pointer">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span>Import Foto</span>
+      </button>
+    </div>
+
+    <!-- Center: Mode Switcher Segmented Control -->
+    <nav class="flex items-center bg-canvas p-1 rounded-lg border border-borderSubtle">
+      <button id="btn-mode-lighttable" onclick="switchMode('lighttable')" class="flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-medium transition cursor-pointer bg-elevated text-textPrimary shadow-sm">
+        <svg class="w-3.5 h-3.5 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="14" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+        </svg>
+        <span>Lighttable</span>
+        <span class="hidden md:inline text-textMuted text-[11px]">(Organisasi)</span>
+      </button>
+      <button id="btn-mode-darkroom" onclick="switchMode('darkroom')" class="flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-medium transition cursor-pointer text-textSecondary hover:text-textPrimary">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="4" y1="21" x2="4" y2="14"/>
+          <line x1="4" y1="10" x2="4" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="12"/>
+          <line x1="12" y1="8" x2="12" y2="3"/>
+          <line x1="20" y1="21" x2="20" y2="16"/>
+          <line x1="20" y1="12" x2="20" y2="3"/>
+          <line x1="1" y1="14" x2="7" y2="14"/>
+          <line x1="9" y1="8" x2="15" y2="8"/>
+          <line x1="17" y1="16" x2="23" y2="16"/>
+        </svg>
+        <span>Darkroom</span>
+        <span class="hidden md:inline text-textMuted text-[11px]">(Edit Foto)</span>
+      </button>
+    </nav>
+
+    <!-- Right: Quick Search & Panel Toggles -->
+    <div class="flex items-center gap-2">
+      <div class="relative hidden lg:block">
+        <svg class="w-3.5 h-3.5 text-textMuted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input id="global-search" type="text" oninput="handleSearch(this.value)" placeholder="Cari nama file atau tag..." class="bg-canvas border border-borderSubtle focus:border-accent rounded-md pl-8 pr-3 py-1 text-[12px] text-textPrimary placeholder-textMuted outline-none w-48 transition" />
+      </div>
+
+      <button onclick="togglePanel('left')" title="Sembunyikan/Tampilkan Panel Kiri" class="p-1.5 rounded-md hover:bg-elevated text-textSecondary hover:text-textPrimary border border-transparent hover:border-borderSubtle transition cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>
+        </svg>
+      </button>
+      <button onclick="togglePanel('right')" title="Sembunyikan/Tampilkan Panel Kanan" class="p-1.5 rounded-md hover:bg-elevated text-textSecondary hover:text-textPrimary border border-transparent hover:border-borderSubtle transition cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE CONTAINER (3-Column Architecture)                      -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 flex min-h-0 overflow-hidden relative">
+
+    <!-- =================================================================== -->
+    <!-- LEFT SIDEBAR (Width: 260px)                                         -->
+    <!-- =================================================================== -->
+    <aside id="left-sidebar" class="w-[260px] bg-panel border-r border-borderSubtle flex flex-col shrink-0 overflow-y-auto transition-all duration-200">
+      
+      <!-- LEFT CONTENT: LIGHTTABLE MODE -->
+      <div id="left-lighttable" class="p-3 space-y-5">
+        <!-- Section 1: Koleksi Cepat -->
+        <div>
+          <div class="flex items-center justify-between px-2 mb-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-textMuted">Koleksi Cepat</span>
+          </div>
+          <ul class="space-y-0.5 text-[12px]">
+            <li>
+              <button onclick="setCollectionFilter('all')" data-col="all" class="col-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md bg-elevated text-textPrimary font-medium transition cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                  Semua Foto
+                </span>
+                <span id="count-all" class="tabular-nums text-[11px] text-textSecondary">4</span>
+              </button>
+            </li>
+            <li>
+              <button onclick="setCollectionFilter('picked')" data-col="picked" class="col-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-textSecondary hover:bg-surface hover:text-textPrimary transition cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                  Pilihan (Picked)
+                </span>
+                <span id="count-picked" class="tabular-nums text-[11px] text-textMuted">1</span>
+              </button>
+            </li>
+            <li>
+              <button onclick="setCollectionFilter('rejected')" data-col="rejected" class="col-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-textSecondary hover:bg-surface hover:text-textPrimary transition cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+                  Ditolak (Rejected)
+                </span>
+                <span id="count-rejected" class="tabular-nums text-[11px] text-textMuted">0</span>
+              </button>
+            </li>
+            <li>
+              <button onclick="setCollectionFilter('missing')" data-col="missing" class="col-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-textSecondary hover:bg-surface hover:text-textPrimary transition cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  File Bermasalah
+                </span>
+                <span id="count-missing" class="tabular-nums text-[11px] px-1.5 py-0.2 rounded bg-rose-950/70 text-rose-300 border border-rose-800/50">1</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="h-[1px] bg-borderSubtle"></div>
+
+        <!-- Section 2: Folder / Film Roll -->
+        <div>
+          <div class="flex items-center justify-between px-2 mb-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-textMuted">Folder / Film Roll</span>
+            <span class="text-[10px] text-textMuted">Drive O:</span>
+          </div>
+          <div class="space-y-1 text-[12px]">
+            <div class="px-2.5 py-1.5 rounded-md bg-surface/80 border border-borderSubtle flex items-center justify-between text-textPrimary">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                </svg>
+                <span class="truncate font-medium">o:\Lab</span>
+              </div>
+              <span id="count-folder" class="tabular-nums text-[11px] text-textSecondary bg-canvas px-1.5 py-0.5 rounded">4</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="h-[1px] bg-borderSubtle"></div>
+
+        <!-- Section 3: Smart Filters (Rating & Color Label) -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-textMuted">Smart Filters</span>
+            <button onclick="resetSmartFilters()" class="text-[11px] text-accent hover:underline cursor-pointer">Reset</button>
+          </div>
+
+          <!-- Star Rating Filter -->
+          <div class="px-2">
+            <div class="text-[11px] text-textSecondary mb-1.5">Minimal Rating Bintang</div>
+            <div class="flex items-center gap-1 bg-canvas p-1.5 rounded-md border border-borderSubtle justify-between">
+              <button onclick="setMinRating(0)" id="filter-star-0" class="text-[11px] px-1.5 py-0.5 rounded bg-elevated text-textPrimary cursor-pointer">Semua</button>
+              <div class="flex items-center gap-1" id="sidebar-star-buttons">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Color Label Filter -->
+          <div class="px-2">
+            <div class="text-[11px] text-textSecondary mb-1.5">Label Warna</div>
+            <div class="flex items-center gap-2 bg-canvas p-2 rounded-md border border-borderSubtle">
+              <button onclick="setColorFilter('all')" title="Semua Warna" class="w-4 h-4 rounded-full border border-textMuted flex items-center justify-center text-[9px] text-textSecondary hover:border-textPrimary cursor-pointer">✕</button>
+              <button onclick="setColorFilter('red')" data-color="red" class="color-filter-dot w-4 h-4 rounded-full bg-rose-500 ring-offset-2 ring-offset-canvas transition cursor-pointer" title="Merah"></button>
+              <button onclick="setColorFilter('yellow')" data-color="yellow" class="color-filter-dot w-4 h-4 rounded-full bg-amber-400 ring-offset-2 ring-offset-canvas transition cursor-pointer" title="Kuning"></button>
+              <button onclick="setColorFilter('green')" data-color="green" class="color-filter-dot w-4 h-4 rounded-full bg-emerald-500 ring-offset-2 ring-offset-canvas transition cursor-pointer" title="Hijau"></button>
+              <button onclick="setColorFilter('blue')" data-color="blue" class="color-filter-dot w-4 h-4 rounded-full bg-blue-500 ring-offset-2 ring-offset-canvas transition cursor-pointer" title="Biru"></button>
+              <button onclick="setColorFilter('purple')" data-color="purple" class="color-filter-dot w-4 h-4 rounded-full bg-purple-500 ring-offset-2 ring-offset-canvas transition cursor-pointer" title="Ungu"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LEFT CONTENT: DARKROOM MODE (Navigator + Human-Readable History Stack) -->
+      <div id="left-darkroom" class="hidden p-3 space-y-4">
+        <!-- Navigator Preview -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-textMuted">Navigator</span>
+            <span id="nav-zoom-badge" class="tabular-nums text-[11px] text-accent font-medium">FIT 100%</span>
+          </div>
+          <div class="relative aspect-[16/10] w-full rounded-md overflow-hidden bg-canvas border border-borderSubtle flex items-center justify-center">
+            <div id="darkroom-navigator-preview" class="w-full h-full"></div>
+            <div class="absolute inset-2 border border-accent/70 rounded-sm pointer-events-none"></div>
+          </div>
+        </div>
+
+        <div class="h-[1px] bg-borderSubtle"></div>
+
+        <!-- Human-Readable History Stack -->
+        <div class="flex-1 flex flex-col min-h-0">
+          <div class="flex items-center justify-between px-1 mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-textMuted">Riwayat Edit (History)</span>
+            <button onclick="resetDarkroomEdits()" class="text-[11px] text-rose-400 hover:text-rose-300 cursor-pointer">Reset Semua</button>
+          </div>
+          <p class="text-[11px] text-textMuted px-1 mb-2">Klik langkah di bawah untuk melompat ke kondisi edit tertentu.</p>
+          <ul id="history-stack-list" class="space-y-1 text-[12px]">
+            <!-- Populated dynamically -->
+          </ul>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- CENTER WORKSPACE CANVAS (#0E0E10)                                   -->
+    <!-- =================================================================== -->
+    <section class="flex-1 bg-canvas flex flex-col min-w-0 overflow-hidden relative">
+
+      <!-- VIEW 1: LIGHTTABLE WORKSPACE -->
+      <div id="view-lighttable" class="flex-1 flex flex-col min-h-0">
+        <!-- Compact Filter & Sort Strip -->
+        <div class="h-10 border-b border-borderSubtle bg-panel/50 px-4 flex items-center justify-between shrink-0 gap-2">
+          <div class="flex items-center gap-2 text-[12px]">
+            <span class="text-textMuted">Tampilkan:</span>
+            <select id="strip-filter" onchange="setCollectionFilter(this.value)" class="bg-surface border border-borderSubtle rounded px-2 py-1 text-textPrimary text-[12px] outline-none focus:border-accent cursor-pointer">
+              <option value="all">Semua Foto</option>
+              <option value="picked">Hanya Pilihan (Picked)</option>
+              <option value="missing">File Bermasalah</option>
+              <option value="rejected">Ditolak (Rejected)</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-3 text-[12px]">
+            <div class="flex items-center gap-1.5">
+              <span class="text-textMuted hidden sm:inline">Urutkan:</span>
+              <select id="sort-select" onchange="setSortBy(this.value)" class="bg-surface border border-borderSubtle rounded px-2 py-1 text-textPrimary text-[12px] outline-none focus:border-accent cursor-pointer">
+                <option value="name">Nama File (A–Z)</option>
+                <option value="rating">Rating Tertinggi</option>
+                <option value="status">Status File</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Photo Thumbnail Grid -->
+        <div id="lighttable-grid-container" class="flex-1 overflow-y-auto p-5">
+          <div id="photo-grid" class="grid gap-4 transition-all" style="grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));">
+            <!-- Photo Cards injected via JS -->
+          </div>
+
+          <!-- Empty Filter State -->
+          <div id="empty-grid-state" class="hidden h-64 flex flex-col items-center justify-center text-center p-6">
+            <div class="w-12 h-12 rounded-full bg-surface flex items-center justify-center mb-3 text-textMuted">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+            </div>
+            <h3 class="text-[14px] font-medium text-textPrimary mb-1">Tidak ada foto yang cocok dengan filter</h3>
+            <p class="text-[12px] text-textSecondary mb-3">Coba ubah kriteria rating, label warna, atau kata kunci pencarian.</p>
+            <button onclick="resetSmartFilters()" class="px-3 py-1.5 rounded-md bg-elevated hover:bg-accent text-textPrimary text-[12px] font-medium transition cursor-pointer">Tampilkan Semua Foto</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 2: DARKROOM WORKSPACE -->
+      <div id="view-darkroom" class="hidden flex-1 flex flex-col min-h-0 relative">
+        <!-- Main Darkroom Image Stage -->
+        <div class="flex-1 flex items-center justify-center p-6 overflow-hidden relative bg-[#0A0A0C]">
+          <div id="darkroom-stage-wrapper" class="relative max-w-full max-h-full aspect-[16/10] w-full max-w-4xl rounded-lg overflow-hidden shadow-2xl border border-borderSubtle bg-canvas flex items-center justify-center transition-transform duration-200">
+            <!-- Live Filtered Artwork Container -->
+            <div id="darkroom-canvas-art" class="w-full h-full transition-[filter] duration-75"></div>
+            <!-- Dynamic Vignette Overlay -->
+            <div id="darkroom-vignette" class="vignette-layer absolute inset-0" style="background: radial-gradient(circle, transparent 55%, rgba(0,0,0,0.85) 100%); opacity: 0;"></div>
+            <!-- Before/After Indicator Pill -->
+            <div id="before-badge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded bg-black/80 border border-white/15 text-[11px] font-semibold tracking-wide text-amber-300 backdrop-blur-sm">
+              ORIGINAL (BEFORE)
+            </div>
+          </div>
+
+          <!-- Floating Bottom Toolbar -->
+          <div class="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-panel/95 backdrop-blur-md border border-borderSubtle px-2.5 py-1.5 rounded-full shadow-xl z-20">
+            <button onmousedown="toggleBeforePreview(true)" onmouseup="toggleBeforePreview(false)" onmouseleave="toggleBeforePreview(false)" ontouchstart="toggleBeforePreview(true)" ontouchend="toggleBeforePreview(false)" class="flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium text-textPrimary hover:bg-elevated active:bg-accent transition cursor-pointer" title="Tahan tombol untuk melihat foto asli sebelum diedit">
+              <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3v18M4 7h4M4 12h4M4 17h4M16 7h4M16 12h4M16 17h4"/>
+              </svg>
+              <span>Tahan: Before / After</span>
+            </button>
+
+            <div class="h-4 w-[1px] bg-borderSubtle"></div>
+
+            <button onclick="toggleDarkroomZoom()" id="btn-darkroom-zoom" class="px-2.5 py-1 rounded-full text-[12px] tabular-nums text-textSecondary hover:text-textPrimary hover:bg-elevated transition cursor-pointer">
+              Zoom: Fit
+            </button>
+
+            <div class="h-4 w-[1px] bg-borderSubtle"></div>
+
+            <button onclick="switchMode('lighttable')" class="flex items-center gap-1 px-3 py-1 rounded-full text-[12px] font-medium text-accent hover:bg-accent/15 transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m15 18-6-6 6-6"/>
+              </svg>
+              <span>Kembali ke Lighttable</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- RIGHT CONTEXTUAL INSPECTOR (Width: 300px)                           -->
+    <!-- =================================================================== -->
+    <aside id="right-sidebar" class="w-[300px] bg-panel border-l border-borderSubtle flex flex-col shrink-0 overflow-hidden transition-all duration-200">
+
+      <!-- RIGHT CONTENT: LIGHTTABLE INSPECTOR -->
+      <div id="right-lighttable" class="flex-1 flex flex-col min-h-0">
+        <div id="inspector-scroll-area" class="flex-1 overflow-y-auto p-3.5 space-y-4">
+          <!-- Populated dynamically based on selected photo -->
+        </div>
+
+        <!-- Sticky Primary CTA Footer -->
+        <div class="p-3 border-t border-borderSubtle bg-panel shrink-0">
+          <button id="btn-open-export" onclick="openExportModal()" class="w-full py-2 px-3 rounded-md bg-accent hover:bg-accentHover disabled:opacity-40 disabled:pointer-events-none text-white font-medium text-[12px] flex items-center justify-center gap-2 shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Export Foto Terpilih...</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT CONTENT: DARKROOM EDITING MODULES -->
+      <div id="right-darkroom" class="hidden flex-1 flex flex-col min-h-0">
+        <!-- RGB Histogram Header -->
+        <div class="p-3 border-b border-borderSubtle shrink-0">
+          <div class="flex items-center justify-between text-[11px] text-textMuted mb-1.5">
+            <span class="font-semibold uppercase tracking-wider">Histogram RGB</span>
+            <span id="histogram-exif" class="tabular-nums">ISO 100 · f/2.8 · 1/250s</span>
+          </div>
+          <div class="h-20 w-full rounded-md bg-canvas border border-borderSubtle overflow-hidden relative p-1">
+            <svg id="rgb-histogram-svg" class="w-full h-full" viewBox="0 0 240 70" preserveAspectRatio="none">
+              <!-- Dynamic RGB curves updated by JS -->
+              <path id="hist-red" d="M0,70 Q50,20 110,45 T240,70 Z" fill="rgba(239,68,68,0.32)" stroke="#EF4444" stroke-width="1.2"/>
+              <path id="hist-green" d="M0,70 Q80,15 140,40 T240,70 Z" fill="rgba(34,197,94,0.28)" stroke="#22C55E" stroke-width="1.2"/>
+              <path id="hist-blue" d="M0,70 Q100,25 170,30 T240,70 Z" fill="rgba(59,130,246,0.32)" stroke="#3B82F6" stroke-width="1.2"/>
+            </svg>
+          </div>
+
+          <!-- Module Search & Task Category Tabs -->
+          <div class="mt-2.5 space-y-2">
+            <div class="relative">
+              <svg class="w-3.5 h-3.5 text-textMuted absolute left-2.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input type="text" oninput="filterDarkroomModules(this.value)" placeholder="Cari modul edit (mis. Exposure)..." class="w-full bg-canvas border border-borderSubtle focus:border-accent rounded-md pl-8 pr-2.5 py-1 text-[11px] text-textPrimary placeholder-textMuted outline-none" />
+            </div>
+
+            <!-- Task Tabs -->
+            <div class="grid grid-cols-3 gap-1 bg-canvas p-1 rounded-md border border-borderSubtle text-[11px] font-medium">
+              <button onclick="switchEditTab('basic')" id="tab-edit-basic" class="py-1 rounded bg-elevated text-textPrimary transition cursor-pointer">Basic</button>
+              <button onclick="switchEditTab('color')" id="tab-edit-color" class="py-1 rounded text-textSecondary hover:text-textPrimary transition cursor-pointer">Color</button>
+              <button onclick="switchEditTab('detail')" id="tab-edit-detail" class="py-1 rounded text-textSecondary hover:text-textPrimary transition cursor-pointer">Detail</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sliders Container -->
+        <div id="darkroom-modules-container" class="flex-1 overflow-y-auto p-3 space-y-4">
+          <!-- TAB: BASIC -->
+          <div id="panel-tab-basic" class="space-y-3.5">
+            <div class="module-card bg-surface/60 border border-borderSubtle rounded-lg p-3 space-y-3" data-module="exposure brightness cahaya">
+              <div class="flex items-center justify-between">
+                <span class="text-[12px] font-semibold text-textPrimary">Exposure & Tone</span>
+                <span class="text-[10px] text-textMuted">Double-klik label untuk reset</span>
+              </div>
+
+              <!-- Exposure -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px]">
+                  <label ondblclick="resetSingleParam('exposure', 0)" class="text-textSecondary hover:text-textPrimary cursor-pointer" title="Double-klik untuk reset">Exposure (EV)</label>
+                  <span id="val-exposure" class="tabular-nums font-medium text-textPrimary">0.00 EV</span>
+                </div>
+                <input type="range" id="slider-exposure" min="-50" max="50" value="0" oninput="updateEditParam('exposure', this.value)" onchange="commitHistory('Koreksi Exposure')" class="studio-slider" />
+              </div>
+
+              <!-- Contrast -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px]">
+                  <label ondblclick="resetSingleParam('contrast', 0)" class="text-textSecondary hover:text-textPrimary cursor-pointer" title="Double-klik untuk reset">Contrast</label>
+                  <span id="val-contrast" class="tabular-nums font-medium text-textPrimary">0%</span>
+                </div>
+                <input type="range" id="slider-contrast" min="-40" max="60" value="0" oninput="updateEditParam('contrast', this.value)" onchange="commitHistory('Penyesuaian Contrast')" class="studio-slider" />
+              </div>
+
+              <!-- Shadows / Highlights -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px]">
+                  <label ondblclick="resetSingleParam('highlights', 0)" class="text-textSecondary hover:text-textPrimary cursor-pointer" title="Double-klik untuk reset">Highlights Recovery</label>
+                  <span id="val-highlights" class="tabular-nums font-medium text-textPrimary">0%</span>
+                </div>
+                <input type="range" id="slider-highlights" min="-50" max="50" value="0" oninput="updateEditParam('highlights', this.value)" onchange="commitHistory('Highlights Recovery')" class="studio-slider" />
+              </div>
+            </div>
+
+            <div class="module-card bg-surface/60 border border-borderSubtle rounded-lg p-3 space-y-3" data-module="white balance temperature warmth">
+              <span class="text-[12px] font-semibold text-textPrimary block">White Balance</span>
+              <!-- Temperature -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px]">
+                  <label ondblclick="resetSingleParam('temp', 0)" class="text-textSecondary hover:text-textPrimary cursor-pointer">Temperature</label>
+                  <span id="val-temp" class="tabular-nums font-medium text-textPrimary">5500 K</span>
+                </div>
+                <input type="range" id="slider-temp" min="-40" max="40" value="0" oninput="updateEditParam('temp', this.value)" onchange="commitHistory('White Balance Temp')" class="studio-slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB: COLOR -->
+          <div id="panel-tab-color" class="hidden space-y-3.5">
+            <div class="module-card bg-surface/60 border border-borderSubtle rounded-lg p-3 space-y-3" data-module="color balance rgb saturation vibrance">
+              <span class="text-[12px] font-semibold text-textPrimary block">Color Balance RGB</span>
+              <!-- Saturation -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px]">
+                  <label ondblclick="resetSingleParam('saturation', 0)" class="text-textSecondary hover:text-textPrimary cursor-pointer">Saturation</label>
+                  <span id="val-saturation" class="tabular-nums font-medium text-textPrimary">0%</span>
+                </div>
+                <input type="range" id="slider-saturation" min="-100" max="80" value="0" oninput="updateEditParam('saturation', this.value)" onchange="commitHistory('Penyesuaian Saturation')" class="studio-slider" />
+              </div>
+
+              <!-- Warm Cinematic Tone -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px]">
+                  <label ondblclick="resetSingleParam('warmth', 0)" class="text-textSecondary hover:text-textPrimary cursor-pointer">Film Tone Warmth</label>
+                  <span id="val-warmth" class="tabular-nums font-medium text-textPrimary">0%</span>
+                </div>
+                <input type="range" id="slider-warmth" min="0" max="60" value="0" oninput="updateEditParam('warmth', this.value)" onchange="commitHistory('Film Tone Warmth')" class="studio-slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB: DETAIL -->
+          <div id="panel-tab-detail" class="hidden space-y-3.5">
+            <div class="module-card bg-surface/60 border border-borderSubtle rounded-lg p-3 space-y-3" data-module="vignette detail optics lens">
+              <span class="text-[12px] font-semibold text-textPrimary block">Optics & Vignette</span>
+              <!-- Vignette -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px]">
+                  <label ondblclick="resetSingleParam('vignette', 0)" class="text-textSecondary hover:text-textPrimary cursor-pointer">Vignetting</label>
+                  <span id="val-vignette" class="tabular-nums font-medium text-textPrimary">0%</span>
+                </div>
+                <input type="range" id="slider-vignette" min="0" max="100" value="0" oninput="updateEditParam('vignette', this.value)" onchange="commitHistory('Penambahan Vignette')" class="studio-slider" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Darkroom Export CTA -->
+        <div class="p-3 border-t border-borderSubtle bg-panel shrink-0">
+          <button onclick="openExportModal()" class="w-full py-2 px-3 rounded-md bg-accent hover:bg-accentHover text-white font-medium text-[12px] flex items-center justify-center gap-2 shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Export Hasil Edit...</span>
+          </button>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 4. BOTTOM STATUS & ACTION BAR (Height: 36px)                          -->
+  <!-- ===================================================================== -->
+  <footer class="h-9 bg-panel border-t border-borderSubtle px-4 flex items-center justify-between text-[11px] text-textSecondary shrink-0 z-30">
+    <!-- Left: Selection Summary -->
+    <div class="flex items-center gap-2 min-w-0">
+      <span id="status-selection-text" class="tabular-nums text-textPrimary font-medium truncate">1 dari 4 foto dipilih</span>
+      <span class="text-textMuted">·</span>
+      <span id="status-filename" class="tabular-nums text-textSecondary truncate">IMG_0412.RAW</span>
+    </div>
+
+    <!-- Center: Grid Thumbnail Size Slider (Visible in Lighttable) -->
+    <div id="status-grid-zoom-control" class="hidden md:flex items-center gap-2">
+      <svg class="w-3.5 h-3.5 text-textMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+      </svg>
+      <input type="range" min="170" max="360" value="230" oninput="resizeGridCards(this.value)" class="studio-slider !w-28" title="Atur ukuran thumbnail grid" />
+      <svg class="w-4 h-4 text-textMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+      </svg>
+    </div>
+
+    <!-- Right: Keyboard Shortcuts Hint -->
+    <div class="hidden sm:flex items-center gap-3 text-textMuted">
+      <span><kbd class="px-1 py-0.5 bg-canvas border border-borderSubtle rounded text-[10px] text-textSecondary">P</kbd> Pick</span>
+      <span><kbd class="px-1 py-0.5 bg-canvas border border-borderSubtle rounded text-[10px] text-textSecondary">X</kbd> Reject</span>
+      <span><kbd class="px-1 py-0.5 bg-canvas border border-borderSubtle rounded text-[10px] text-textSecondary">1–5</kbd> Rating</span>
+      <span><kbd class="px-1 py-0.5 bg-canvas border border-borderSubtle rounded text-[10px] text-textSecondary">D</kbd> Darkroom</span>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: IMPORT FOTO SIMULATION                                       -->
+  <!-- ===================================================================== -->
+  <div id="modal-import" class="hidden fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-panel border border-borderSubtle rounded-xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-borderSubtle flex items-center justify-between">
+        <h2 class="font-semibold text-[14px] text-textPrimary">Import Foto ke Koleksi</h2>
+        <button onclick="closeModals()" class="text-textMuted hover:text-textPrimary cursor-pointer">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-[12px]">
+        <p class="text-textSecondary">Pilih sampel berkas RAW untuk disimulasikan masuk ke folder <span class="text-textPrimary font-medium">o:\Lab</span>:</p>
+        <div class="space-y-2">
+          <button onclick="importSamplePhoto('IMG_0416.RAW', 'mountain')" class="w-full p-2.5 rounded-lg bg-surface hover:bg-elevated border border-borderSubtle flex items-center justify-between text-left transition cursor-pointer">
+            <div>
+              <div class="font-medium text-textPrimary">IMG_0416.RAW — Kabut Puncak Bromo</div>
+              <div class="text-[11px] text-textMuted">Sony A7 IV · 24mm f/4 · ISO 100 · 28.4 MB</div>
+            </div>
+            <span class="text-accent font-medium">+ Tambah</span>
+          </button>
+          <button onclick="importSamplePhoto('IMG_0417.RAW', 'portrait')" class="w-full p-2.5 rounded-lg bg-surface hover:bg-elevated border border-borderSubtle flex items-center justify-between text-left transition cursor-pointer">
+            <div>
+              <div class="font-medium text-textPrimary">IMG_0417.RAW — Studio Low-Key Portrait</div>
+              <div class="text-[11px] text-textMuted">Fujifilm X-T5 · 56mm f/1.4 · ISO 160 · 34.1 MB</div>
+            </div>
+            <span class="text-accent font-medium">+ Tambah</span>
+          </button>
+        </div>
+      </div>
+      <div class="px-4 py-2.5 bg-canvas border-t border-borderSubtle flex justify-end">
+        <button onclick="closeModals()" class="px-3 py-1.5 rounded-md bg-elevated hover:bg-surface text-textPrimary text-[12px] cursor-pointer">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: EXPORT DIALOG                                                -->
+  <!-- ===================================================================== -->
+  <div id="modal-export" class="hidden fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-panel border border-borderSubtle rounded-xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-borderSubtle flex items-center justify-between">
+        <h2 class="font-semibold text-[14px] text-textPrimary">Export Foto</h2>
+        <button onclick="closeModals()" class="text-textMuted hover:text-textPrimary cursor-pointer">✕</button>
+      </div>
+      <div class="p-4 space-y-3.5 text-[12px]">
+        <div class="p-2.5 rounded-lg bg-canvas border border-borderSubtle flex items-center justify-between">
+          <span class="text-textSecondary">Berkas Target:</span>
+          <span id="export-target-name" class="font-semibold text-textPrimary tabular-nums">IMG_0412.RAW</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-textSecondary mb-1">Format Output</label>
+            <select id="export-format" class="w-full bg-surface border border-borderSubtle rounded-md px-2.5 py-1.5 text-textPrimary outline-none">
+              <option value="JPEG">JPEG (8-bit Web/Print)</option>
+              <option value="TIFF">TIFF (16-bit Archival)</option>
+              <option value="WebP">WebP (Modern Compact)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-textSecondary mb-1">Profil Warna</label>
+            <select class="w-full bg-surface border border-borderSubtle rounded-md px-2.5 py-1.5 text-textPrimary outline-none">
+              <option>sRGB IEC61966-2.1</option>
+              <option>Adobe RGB (1998)</option>
+              <option>Display P3</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-textSecondary">Kualitas Kompresi</span>
+            <span id="export-quality-val" class="tabular-nums font-medium text-textPrimary">92%</span>
+          </div>
+          <input type="range" min="60" max="100" value="92" oninput="document.getElementById('export-quality-val').textContent = this.value + '%'" class="studio-slider" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-textSecondary mb-1">Folder Tujuan</label>
+          <input type="text" value="o:\Lab\Exports\2026-11\" class="w-full bg-canvas border border-borderSubtle rounded-md px-2.5 py-1.5 text-textPrimary text-[12px] outline-none" />
+        </div>
+      </div>
+      <div class="px-4 py-3 bg-canvas border-t border-borderSubtle flex items-center justify-end gap-2">
+        <button onclick="closeModals()" class="px-3 py-1.5 rounded-md bg-elevated hover:bg-surface text-textSecondary text-[12px] cursor-pointer">Batal</button>
+        <button onclick="executeExport()" class="px-4 py-1.5 rounded-md bg-accent hover:bg-accentHover text-white font-medium text-[12px] cursor-pointer">Mulai Export</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC & INTERACTIVE STATE                                 -->
+  <!-- ===================================================================== -->
+  <script>
+    // Rich vector SVG art generators so every photo looks like a crisp editorial photograph with zero external broken links
+    const ARTWORKS = {
+      botanical: `
+        <svg viewBox="0 0 800 500" class="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="bgBot" cx="35%" cy="35%" r="75%">
+              <stop offset="0%" stop-color="#1E242B"/>
+              <stop offset="60%" stop-color="#0D1014"/>
+              <stop offset="100%" stop-color="#050608"/>
+            </radialGradient>
+            <linearGradient id="stemGrad" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stop-color="#2D3A3A"/>
+              <stop offset="100%" stop-color="#8B6F5C"/>
+            </linearGradient>
+          </defs>
+          <rect width="800" height="500" fill="url(#bgBot)"/>
+          <circle cx="280" cy="170" r="140" fill="#3B82F6" opacity="0.06"/>
+          <path d="M180,500 C210,340 270,220 420,120" stroke="url(#stemGrad)" stroke-width="4" fill="none"/>
+          <path d="M235,380 C310,300 410,270 530,240" stroke="url(#stemGrad)" stroke-width="3" fill="none"/>
+          <path d="M265,300 C220,220 200,150 230,95" stroke="url(#stemGrad)" stroke-width="2.5" fill="none"/>
+          <!-- Glowing dark tulip petals -->
+          <path d="M420,120 C445,85 485,95 475,135 C465,160 435,150 420,120 Z" fill="#9E5A63" opacity="0.85"/>
+          <path d="M420,120 C405,80 440,65 455,100 C460,120 435,130 420,120 Z" fill="#C97A7E" opacity="0.7"/>
+          <path d="M530,240 C565,220 590,250 565,275 C545,290 530,265 530,240 Z" fill="#7D4E57" opacity="0.9"/>
+          <circle cx="230" cy="95" r="18" fill="#D4A373" opacity="0.65"/>
+          <ellipse cx="185" cy="485" rx="45" ry="25" fill="#1E3A5F" opacity="0.45"/>
+        </svg>`,
+      forest: `
+        <svg viewBox="0 0 800 500" class="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="sunCanopy" x1="0.5" y1="0" x2="0.5" y2="1">
+              <stop offset="0%" stop-color="#FDE68A"/>
+              <stop offset="35%" stop-color="#65A30D"/>
+              <stop offset="75%" stop-color="#14532D"/>
+              <stop offset="100%" stop-color="#052E16"/>
+            </linearGradient>
+            <linearGradient id="forestPath" x1="0.5" y1="0.3" x2="0.5" y2="1">
+              <stop offset="0%" stop-color="#D97706" stop-opacity="0.6"/>
+              <stop offset="100%" stop-color="#451A03"/>
+            </linearGradient>
+          </defs>
+          <rect width="800" height="500" fill="url(#sunCanopy)"/>
+          <!-- Sunbeams -->
+          <polygon points="400,40 160,500 320,500" fill="#FEF3C7" opacity="0.16"/>
+          <polygon points="410,40 460,500 640,500" fill="#FEF3C7" opacity="0.14"/>
+          <!-- Winding trail -->
+          <path d="M385,240 Q420,340 310,500 L530,500 Q440,340 415,240 Z" fill="url(#forestPath)"/>
+          <!-- Tree trunks -->
+          <rect x="90" y="0" width="28" height="500" fill="#1C1917" opacity="0.85"/>
+          <rect x="190" y="0" width="18" height="460" fill="#292524" opacity="0.75"/>
+          <rect x="610" y="0" width="24" height="480" fill="#1C1917" opacity="0.8"/>
+          <rect x="700" y="0" width="34" height="500" fill="#0C0A09" opacity="0.9"/>
+          <!-- Foliage clusters -->
+          <circle cx="150" cy="90" r="130" fill="#15803D" opacity="0.55"/>
+          <circle cx="650" cy="110" r="145" fill="#166534" opacity="0.6"/>
+          <circle cx="400" cy="60" r="110" fill="#FEF08A" opacity="0.35"/>
+        </svg>`,
+      architecture: `
+        <svg viewBox="0 0 800 500" class="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#090D16"/>
+              <stop offset="100%" stop-color="#1E293B"/>
+            </linearGradient>
+            <linearGradient id="concreteWall" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#334155"/>
+              <stop offset="100%" stop-color="#0F172A"/>
+            </linearGradient>
+          </defs>
+          <rect width="800" height="500" fill="url(#nightSky)"/>
+          <polygon points="140,500 140,120 480,60 480,500" fill="url(#concreteWall)"/>
+          <polygon points="480,60 660,140 660,500 480,500" fill="#0B1120"/>
+          <!-- Warm architectural light slits -->
+          <rect x="210" y="160" width="12" height="240" fill="#F59E0B" opacity="0.85"/>
+          <rect x="260" y="150" width="12" height="250" fill="#FBBF24" opacity="0.75"/>
+          <rect x="310" y="140" width="12" height="260" fill="#F59E0B" opacity="0.65"/>
+          <line x1="0" y1="430" x2="800" y2="430" stroke="#38BDF8" stroke-width="1.5" opacity="0.35"/>
+        </svg>`,
+      mountain: `
+        <svg viewBox="0 0 800 500" class="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="dawnSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1E1B4B"/>
+              <stop offset="55%" stop-color="#9A3412"/>
+              <stop offset="100%" stop-color="#F59E0B"/>
+            </linearGradient>
+          </defs>
+          <rect width="800" height="500" fill="url(#dawnSky)"/>
+          <circle cx="540" cy="240" r="46" fill="#FEF3C7" opacity="0.85"/>
+          <polygon points="0,500 220,210 450,500" fill="#18181B"/>
+          <polygon points="280,500 520,190 800,500" fill="#09090B"/>
+          <rect x="0" y="340" width="800" height="160" fill="#E2E8F0" opacity="0.12"/>
+        </svg>`,
+      portrait: `
+        <svg viewBox="0 0 800 500" class="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="studioRim" cx="55%" cy="40%" r="55%">
+              <stop offset="0%" stop-color="#3F3F46"/>
+              <stop offset="60%" stop-color="#18181B"/>
+              <stop offset="100%" stop-color="#09090B"/>
+            </radialGradient>
+          </defs>
+          <rect width="800" height="500" fill="url(#studioRim)"/>
+          <circle cx="400" cy="210" r="82" fill="#27272A" stroke="#F59E0B" stroke-width="2" stroke-opacity="0.45"/>
+          <path d="M250,500 C260,360 320,320 400,320 C480,320 540,360 550,500 Z" fill="#1F1F23"/>
+        </svg>`
+    };
+
+    // Initial State mirroring the user's screenshot ("o:\Lab") + improved UX metadata
+    let state = {
+      mode: 'lighttable', // 'lighttable' | 'darkroom'
+      selectedId: 'img-1',
+      collectionFilter: 'all', // 'all' | 'picked' | 'rejected' | 'missing'
+      minRating: 0,
+      colorFilter: 'all',
+      searchQuery: '',
+      sortBy: 'name',
+      editTab: 'basic',
+      darkroomZoomed: false,
+      isBeforePreview: false,
+      photos: [
+        {
+          id: 'img-1',
+          filename: 'IMG_0412.RAW',
+          folder: 'o:\\Lab',
+          artKey: 'botanical',
+          status: 'picked', // 'normal' | 'picked' | 'rejected' | 'missing'
+          rating: 4,
+          colorLabel: 'blue',
+          tags: ['botanical', 'low-key', 'studio'],
+          exif: {
+            camera: 'Sony A7R IV',
+            lens: 'FE 90mm F2.8 Macro',
+            iso: 'ISO 100',
+            shutter: '1/160s',
+            aperture: 'f/4.0',
+            dimensions: '6000 × 4000 px',
+            size: '42.6 MB'
+          },
+          edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 },
+          history: [{ label: '1. Import RAW Asli', edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 } }],
+          historyIndex: 0
+        },
+        {
+          id: 'img-2',
+          filename: 'IMG_0413.RAW',
+          folder: 'o:\\Lab',
+          artKey: 'portrait',
+          status: 'missing', // Replaces the raw pixel skull from user's screenshot with an actionable error card!
+          rating: 0,
+          colorLabel: 'red',
+          tags: ['unverified'],
+          exif: {
+            camera: 'Canon EOS R5',
+            lens: 'RF 50mm F1.2L',
+            iso: 'ISO 200',
+            shutter: '1/250s',
+            aperture: 'f/2.0',
+            dimensions: '8192 × 5464 px',
+            size: 'N/A (Hilang)'
+          },
+          edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 },
+          history: [{ label: '1. Import RAW Asli', edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 } }],
+          historyIndex: 0
+        },
+        {
+          id: 'img-3',
+          filename: 'IMG_0414.RAW',
+          folder: 'o:\\Lab',
+          artKey: 'forest',
+          status: 'normal',
+          rating: 5,
+          colorLabel: 'green',
+          tags: ['landscape', 'forest', 'morning-light'],
+          exif: {
+            camera: 'Nikon Z7 II',
+            lens: 'NIKKOR Z 24-70mm f/2.8',
+            iso: 'ISO 64',
+            shutter: '1/80s',
+            aperture: 'f/5.6',
+            dimensions: '8256 × 5504 px',
+            size: '48.2 MB'
+          },
+          edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 },
+          history: [{ label: '1. Import RAW Asli', edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 } }],
+          historyIndex: 0
+        },
+        {
+          id: 'img-4',
+          filename: 'IMG_0415.RAW',
+          folder: 'o:\\Lab',
+          artKey: 'architecture',
+          status: 'normal',
+          rating: 3,
+          colorLabel: 'yellow',
+          tags: ['architecture', 'night', 'minimalist'],
+          exif: {
+            camera: 'Fujifilm GFX 100S',
+            lens: 'GF 32-64mm F4',
+            iso: 'ISO 400',
+            shutter: '1/15s',
+            aperture: 'f/8.0',
+            dimensions: '11648 × 8736 px',
+            size: '96.4 MB'
+          },
+          edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 },
+          history: [{ label: '1. Import RAW Asli', edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 } }],
+          historyIndex: 0
+        }
+      ]
+    };
+
+    const PRESET_STYLES = [
+      {
+        name: 'Cinematic Warm',
+        desc: 'Kontras lembut dengan nuansa keemasan hangat',
+        edits: { exposure: 6, contrast: 14, highlights: -15, temp: 18, saturation: 12, warmth: 24, vignette: 35 }
+      },
+      {
+        name: 'Monochrome Editorial',
+        desc: 'Hitam-putih kontras tinggi bergaya majalah cetak',
+        edits: { exposure: 4, contrast: 28, highlights: -10, temp: 0, saturation: -100, warmth: 0, vignette: 40 }
+      },
+      {
+        name: 'Natural RAW Clean',
+        desc: 'Pemulihan highlight seimbang dengan warna natural',
+        edits: { exposure: 5, contrast: 8, highlights: -20, temp: 4, saturation: 6, warmth: 0, vignette: 10 }
+      }
+    ];
+
+    // Helper: Get active photo object
+    function getSelectedPhoto() {
+      return state.photos.find(p => p.id === state.selectedId) || null;
+    }
+
+    // Helper: Build CSS filter string from edit parameters
+    function computeCssFilter(edits) {
+      if (!edits) return 'none';
+      const brightness = 100 + Number(edits.exposure) * 0.9 + Number(edits.highlights) * 0.15;
+      const contrast = 100 + Number(edits.contrast) * 0.85;
+      const saturate = Math.max(0, 100 + Number(edits.saturation));
+      const sepia = Math.max(0, Number(edits.warmth) * 0.5 + (Number(edits.temp) > 0 ? Number(edits.temp) * 0.45 : 0));
+      const hueRotate = Number(edits.temp) < 0 ? Number(edits.temp) * 0.6 : 0;
+      return `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%) sepia(${sepia}%) hue-rotate(${hueRotate}deg)`;
+    }
+
+    // Helper: Show subtle toast notification
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderClass = type === 'success' ? 'border-emerald-500/50' : type === 'warning' ? 'border-amber-500/50' : 'border-accent/50';
+      toast.className = `toast-enter bg-panel border ${borderClass} text-textPrimary px-3.5 py-2 rounded-lg shadow-xl text-[12px] flex items-center gap-2 pointer-events-auto`;
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : type === 'warning' ? 'bg-amber-400' : 'bg-accent'}"></span><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    // Render Sidebar Star Buttons
+    function renderSidebarStars() {
+      const container = document.getElementById('sidebar-star-buttons');
+      container.innerHTML = [1, 2, 3, 4, 5].map(num => `
+        <button onclick="setMinRating(${num})" class="p-0.5 cursor-pointer transition hover:scale-110" title="Minimal ${num} bintang">
+          <svg class="w-3.5 h-3.5 ${state.minRating >= num ? 'text-amberStar fill-amberStar' : 'text-textMuted'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+        </button>
+      `).join('');
+
+      const allBtn = document.getElementById('filter-star-0');
+      if (state.minRating === 0) {
+        allBtn.className = 'text-[11px] px-1.5 py-0.5 rounded bg-elevated text-textPrimary font-medium cursor-pointer';
+      } else {
+        allBtn.className = 'text-[11px] px-1.5 py-0.5 rounded text-textSecondary hover:text-textPrimary cursor-pointer';
+      }
+    }
+
+    // Update Collection Counts
+    function updateCounts() {
+      document.getElementById('count-all').textContent = state.photos.length;
+      document.getElementById('count-folder').textContent = state.photos.length;
+      document.getElementById('count-picked').textContent = state.photos.filter(p => p.status === 'picked').length;
+      document.getElementById('count-rejected').textContent = state.photos.filter(p => p.status === 'rejected').length;
+      const missingCount = state.photos.filter(p => p.status === 'missing').length;
+      const missingEl = document.getElementById('count-missing');
+      missingEl.textContent = missingCount;
+      missingEl.style.display = missingCount > 0 ? 'inline-block' : 'none';
+    }
+
+    // Filter & Sort Photos
+    function getFilteredPhotos() {
+      return state.photos
+        .filter(p => {
+          if (state.collectionFilter === 'picked' && p.status !== 'picked') return false;
+          if (state.collectionFilter === 'rejected' && p.status !== 'rejected') return false;
+          if (state.collectionFilter === 'missing' && p.status !== 'missing') return false;
+          if (state.minRating > 0 && p.rating < state.minRating) return false;
+          if (state.colorFilter !== 'all' && p.colorLabel !== state.colorFilter) return false;
+          if (state.searchQuery.trim() !== '') {
+            const q = state.searchQuery.toLowerCase();
+            const matchName = p.filename.toLowerCase().includes(q);
+            const matchTag = p.tags.some(t => t.toLowerCase().includes(q));
+            if (!matchName && !matchTag) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          if (state.sortBy === 'rating') return b.rating - a.rating;
+          if (state.sortBy === 'status') return a.status.localeCompare(b.status);
+          return a.filename.localeCompare(b.filename);
+        });
+    }
+
+    // Render Lighttable Photo Grid
+    function renderLighttableGrid() {
+      updateCounts();
+      renderSidebarStars();
+      const grid = document.getElementById('photo-grid');
+      const emptyState = document.getElementById('empty-grid-state');
+      const filtered = getFilteredPhotos();
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      const colorDotMap = {
+        red: 'bg-rose-500',
+        yellow: 'bg-amber-400',
+        green: 'bg-emerald-500',
+        blue: 'bg-blue-500',
+        purple: 'bg-purple-500',
+        none: 'bg-transparent'
+      };
+
+      grid.innerHTML = filtered.map(photo => {
+        const isSelected = photo.id === state.selectedId;
+        const isMissing = photo.status === 'missing';
+        const isRejected = photo.status === 'rejected';
+
+        // Graceful, actionable Missing/Error Card replacing the pixelated skull
+        if (isMissing) {
+          return `
+            <div onclick="selectPhoto('${photo.id}')" class="group rounded-lg p-2.5 transition-all cursor-pointer flex flex-col justify-between ${isSelected ? 'bg-[#26191C] ring-2 ring-rose-500' : 'bg-[#1F1618] border border-rose-900/60 hover:border-rose-700'}">
+              <div class="aspect-[16/10] rounded-md bg-[#160F11] border border-dashed border-rose-800/70 flex flex-col items-center justify-center p-3 text-center">
+                <div class="w-9 h-9 rounded-full bg-rose-950/90 border border-rose-800/60 flex items-center justify-center text-rose-400 mb-2">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><line x1="9" y1="13" x2="15" y2="19"/><line x1="15" y1="13" x2="9" y2="19"/>
+                  </svg>
+                </div>
+                <div class="text-[12px] font-semibold text-rose-200">File Tidak Terbaca / Hilang</div>
+                <div class="text-[10px] text-rose-300/70 mt-0.5 mb-2.5">Path tidak ditemukan di ${photo.folder}</div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="event.stopPropagation(); relinkPhoto('${photo.id}')" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-medium transition cursor-pointer">
+                    Relink File
+                  </button>
+                  <button onclick="event.stopPropagation(); removePhoto('${photo.id}')" class="px-2 py-1 rounded bg-black/40 hover:bg-black/70 text-rose-200 text-[11px] border border-rose-800/50 transition cursor-pointer">
+                    Hapus
+                  </button>
+                </div>
+              </div>
+              <div class="mt-2 flex items-center justify-between px-0.5">
+                <span class="tabular-nums text-[12px] font-medium text-rose-200 truncate">${photo.filename}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800/50">Missing</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const filterCss = computeCssFilter(photo.edits);
+        const hasEdits = photo.historyIndex > 0;
+
+        return `
+          <div onclick="selectPhoto('${photo.id}')" ondblclick="openPhotoInDarkroom('${photo.id}')" class="group rounded-lg p-2.5 transition-all cursor-pointer flex flex-col ${isSelected ? 'bg-surface ring-2 ring-accent shadow-lg' : 'bg-panel/80 hover:bg-surface border border-borderSubtle'} ${isRejected ? 'opacity-50' : ''}">
+            <!-- Thumbnail Image Container -->
+            <div class="relative aspect-[16/10] w-full rounded-md overflow-hidden bg-canvas border border-borderSubtle/60">
+              <div class="w-full h-full transition-transform duration-300 group-hover:scale-[1.02]" style="filter: ${filterCss};">
+                ${ARTWORKS[photo.artKey]}
+              </div>
+
+              <!-- Top Left Status Badges -->
+              <div class="absolute top-2 left-2 flex items-center gap-1">
+                ${photo.status === 'picked' ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/90 text-black font-bold text-[10px] shadow">PICK</span>` : ''}
+                ${photo.status === 'rejected' ? `<span class="px-1.5 py-0.5 rounded bg-rose-600/90 text-white font-bold text-[10px] shadow">REJECT</span>` : ''}
+                ${hasEdits ? `<span class="px-1.5 py-0.5 rounded bg-black/75 text-accent border border-accent/40 text-[10px] font-medium backdrop-blur-xs">Edited</span>` : ''}
+              </div>
+
+              <!-- Top Right Quick Action Hover Pill -->
+              <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-black/80 backdrop-blur-xs p-1 rounded-md border border-white/10">
+                <button onclick="event.stopPropagation(); togglePickStatus('${photo.id}', 'picked')" title="Tandai Pilihan (P)" class="p-1 rounded hover:bg-emerald-500/20 ${photo.status === 'picked' ? 'text-emerald-400' : 'text-textSecondary'} cursor-pointer">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+                <button onclick="event.stopPropagation(); togglePickStatus('${photo.id}', 'rejected')" title="Tolak Foto (X)" class="p-1 rounded hover:bg-rose-500/20 ${photo.status === 'rejected' ? 'text-rose-400' : 'text-textSecondary'} cursor-pointer">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+                <button onclick="event.stopPropagation(); openPhotoInDarkroom('${photo.id}')" title="Edit di Darkroom (D)" class="px-1.5 py-0.5 rounded bg-accent text-white text-[10px] font-medium hover:bg-accentHover cursor-pointer">
+                  Edit
+                </button>
+              </div>
+            </div>
+
+            <!-- Card Footer: Filename, Color Dot, Interactive Star Rating -->
+            <div class="mt-2 flex items-center justify-between gap-2 px-0.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0 ${colorDotMap[photo.colorLabel] || 'bg-transparent'}"></span>
+                <span class="tabular-nums text-[12px] font-medium text-textPrimary truncate">${photo.filename}</span>
+              </div>
+
+              <!-- Interactive 1-5 Stars -->
+              <div class="flex items-center gap-0.5 shrink-0" onclick="event.stopPropagation()">
+                ${[1, 2, 3, 4, 5].map(star => `
+                  <button onclick="setPhotoRating('${photo.id}', ${star})" class="p-0.2 cursor-pointer hover:scale-125 transition" title="Beri ${star} bintang">
+                    <svg class="w-3 h-3 ${photo.rating >= star ? 'text-amberStar fill-amberStar' : 'text-textMuted/50 hover:text-textSecondary'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateStatusBar();
+    }
+
+    // Render Right Inspector in Lighttable Mode
+    function renderLighttableInspector() {
+      const container = document.getElementById('inspector-scroll-area');
+      const exportBtn = document.getElementById('btn-open-export');
+      const photo = getSelectedPhoto();
+
+      if (!photo) {
+        exportBtn.disabled = true;
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center p-4">
+            <div class="w-10 h-10 rounded-lg bg-surface border border-borderSubtle flex items-center justify-center text-textMuted mb-3">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            </div>
+            <div class="text-[13px] font-medium text-textPrimary mb-1">Tidak Ada Foto Terpilih</div>
+            <p class="text-[11px] text-textSecondary">Klik salah satu kartu foto di area Lighttable untuk melihat detail EXIF, memberi tag, atau menerapkan preset.</p>
+          </div>
+        `;
+        return;
+      }
+
+      exportBtn.disabled = photo.status === 'missing';
+
+      if (photo.status === 'missing') {
+        container.innerHTML = `
+          <div class="p-3 rounded-lg bg-[#1F1618] border border-rose-900/60 space-y-2.5">
+            <div class="text-[12px] font-semibold text-rose-200">Status Berkas Bermasalah</div>
+            <p class="text-[11px] text-rose-300/80 leading-relaxed">darktable tidak dapat menemukan berkas asli <strong>${photo.filename}</strong> di lokasi <code>${photo.folder}</code>. Kemungkinan file telah dipindahkan atau diubah namanya.</p>
+            <button onclick="relinkPhoto('${photo.id}')" class="w-full py-1.5 px-3 rounded bg-rose-600 hover:bg-rose-500 text-white text-[12px] font-medium transition cursor-pointer">
+              Pulihkan / Relink Berkas Sekarang
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const colorOptions = [
+        { id: 'none', bg: 'bg-canvas border border-textMuted', label: 'Tanpa Label' },
+        { id: 'red', bg: 'bg-rose-500', label: 'Merah' },
+        { id: 'yellow', bg: 'bg-amber-400', label: 'Kuning' },
+        { id: 'green', bg: 'bg-emerald-500', label: 'Hijau' },
+        { id: 'blue', bg: 'bg-blue-500', label: 'Biru' },
+        { id: 'purple', bg: 'bg-purple-500', label: 'Ungu' }
+      ];
+
+      container.innerHTML = `
+        <!-- Mini Preview & Primary Action -->
+        <div class="space-y-2.5">
+          <div class="relative aspect-[16/10] w-full rounded-lg overflow-hidden bg-canvas border border-borderSubtle">
+            <div class="w-full h-full" style="filter: ${computeCssFilter(photo.edits)};">
+              ${ARTWORKS[photo.artKey]}
+            </div>
+            <button onclick="openPhotoInDarkroom('${photo.id}')" class="absolute bottom-2 right-2 px-2.5 py-1 rounded-md bg-black/80 hover:bg-accent text-white text-[11px] font-medium border border-white/15 backdrop-blur-xs transition cursor-pointer">
+              Buka di Darkroom →
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold text-[13px] text-textPrimary tabular-nums">${photo.filename}</div>
+              <div class="text-[11px] text-textMuted">${photo.folder} · ${photo.exif.size}</div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="togglePickStatus('${photo.id}', 'picked')" class="px-2 py-1 rounded text-[11px] font-medium border transition cursor-pointer ${photo.status === 'picked' ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300' : 'bg-surface border-borderSubtle text-textSecondary hover:text-textPrimary'}">Pick</button>
+              <button onclick="togglePickStatus('${photo.id}', 'rejected')" class="px-2 py-1 rounded text-[11px] font-medium border transition cursor-pointer ${photo.status === 'rejected' ? 'bg-rose-500/20 border-rose-500/50 text-rose-300' : 'bg-surface border-borderSubtle text-textSecondary hover:text-textPrimary'}">Reject</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="h-[1px] bg-borderSubtle"></div>
+
+        <!-- Rating & Color Labels -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1">
+            ${[1, 2, 3, 4, 5].map(star => `
+              <button onclick="setPhotoRating('${photo.id}', ${star})" class="cursor-pointer hover:scale-110 transition">
+                <svg class="w-4 h-4 ${photo.rating >= star ? 'text-amberStar fill-amberStar' : 'text-textMuted'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            ${colorOptions.map(c => `
+              <button onclick="setPhotoColorLabel('${photo.id}', '${c.id}')" title="${c.label}" class="w-3.5 h-3.5 rounded-full ${c.bg} ${photo.colorLabel === c.id ? 'ring-2 ring-white scale-110' : 'opacity-70 hover:opacity-100'} transition cursor-pointer"></button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="h-[1px] bg-borderSubtle"></div>
+
+        <!-- 2-Column EXIF Metadata Grid -->
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-textMuted mb-2">Informasi EXIF</div>
+          <div class="grid grid-cols-2 gap-2 bg-canvas p-2.5 rounded-lg border border-borderSubtle text-[11px]">
+            <div>
+              <div class="text-textMuted">Kamera</div>
+              <div class="text-textPrimary font-medium truncate">${photo.exif.camera}</div>
+            </div>
+            <div>
+              <div class="text-textMuted">Lensa</div>
+              <div class="text-textPrimary font-medium truncate">${photo.exif.lens}</div>
+            </div>
+            <div>
+              <div class="text-textMuted">Exposure</div>
+              <div class="text-textPrimary font-medium tabular-nums">${photo.exif.shutter} · ${photo.exif.aperture}</div>
+            </div>
+            <div>
+              <div class="text-textMuted">Sensitivitas</div>
+              <div class="text-textPrimary font-medium tabular-nums">${photo.exif.iso}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clean Styles & Presets Accordion -->
+        <details class="group bg-surface/50 border border-borderSubtle rounded-lg" open>
+          <summary class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-textSecondary cursor-pointer flex items-center justify-between list-none">
+            <span>Styles & Presets Cepat</span>
+            <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="px-3 pb-3 pt-1 space-y-1.5">
+            ${PRESET_STYLES.map((preset, idx) => `
+              <button onclick="applyPresetStyle('${photo.id}', ${idx})" class="w-full text-left p-2 rounded-md bg-canvas hover:bg-elevated border border-borderSubtle transition cursor-pointer">
+                <div class="text-[12px] font-medium text-textPrimary">${preset.name}</div>
+                <div class="text-[10px] text-textMuted">${preset.desc}</div>
+              </button>
+            `).join('')}
+          </div>
+        </details>
+
+        <!-- Interactive Tagging -->
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-textMuted mb-1.5">Tagging</div>
+          <div class="flex flex-wrap gap-1.5 mb-2">
+            ${photo.tags.map(tag => `
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-elevated text-textPrimary text-[11px]">
+                #${tag}
+                <button onclick="removeTag('${photo.id}', '${tag}')" class="text-textMuted hover:text-rose-400 cursor-pointer">×</button>
+              </span>
+            `).join('')}
+          </div>
+          <div class="flex gap-1.5">
+            <input id="new-tag-input" type="text" onkeydown="if(event.key==='Enter') addTag('${photo.id}')" placeholder="Tambah tag baru..." class="flex-1 bg-canvas border border-borderSubtle focus:border-accent rounded-md px-2.5 py-1 text-[11px] text-textPrimary placeholder-textMuted outline-none" />
+            <button onclick="addTag('${photo.id}')" class="px-2.5 py-1 rounded-md bg-elevated hover:bg-accent text-textPrimary text-[11px] font-medium transition cursor-pointer">+</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Update Bottom Status Bar
+    function updateStatusBar() {
+      const photo = getSelectedPhoto();
+      const total = state.photos.length;
+      document.getElementById('status-selection-text').textContent = photo
+        ? `1 dari ${total} foto dipilih`
+        : `0 dari ${total} foto dipilih`;
+      document.getElementById('status-filename').textContent = photo ? photo.filename : '—';
+    }
+
+    // =========================================================================
+    // INTERACTIVE ACTIONS (LIGHTTABLE)
+    // =========================================================================
+    function selectPhoto(id) {
+      state.selectedId = id;
+      renderLighttableGrid();
+      renderLighttableInspector();
+    }
+
+    function setCollectionFilter(filter) {
+      state.collectionFilter = filter;
+      document.getElementById('strip-filter').value = filter;
+      document.querySelectorAll('.col-btn').forEach(btn => {
+        if (btn.dataset.col === filter) {
+          btn.className = 'col-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md bg-elevated text-textPrimary font-medium transition cursor-pointer';
+        } else {
+          btn.className = 'col-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-textSecondary hover:bg-surface hover:text-textPrimary transition cursor-pointer';
+        }
+      });
+      renderLighttableGrid();
+    }
+
+    function setMinRating(stars) {
+      state.minRating = stars;
+      renderLighttableGrid();
+    }
+
+    function setColorFilter(color) {
+      state.colorFilter = color;
+      document.querySelectorAll('.color-filter-dot').forEach(dot => {
+        if (dot.dataset.color === color) {
+          dot.classList.add('ring-2', 'ring-white', 'scale-110');
+        } else {
+          dot.classList.remove('ring-2', 'ring-white', 'scale-110');
+        }
+      });
+      renderLighttableGrid();
+    }
+
+    function resetSmartFilters() {
+      state.collectionFilter = 'all';
+      state.minRating = 0;
+      state.colorFilter = 'all';
+      state.searchQuery = '';
+      document.getElementById('global-search').value = '';
+      document.getElementById('strip-filter').value = 'all';
+      setCollectionFilter('all');
+      setColorFilter('all');
+    }
+
+    function handleSearch(val) {
+      state.searchQuery = val;
+      renderLighttableGrid();
+    }
+
+    function setSortBy(val) {
+      state.sortBy = val;
+      renderLighttableGrid();
+    }
+
+    function resizeGridCards(minWidthPx) {
+      const grid = document.getElementById('photo-grid');
+      grid.style.gridTemplateColumns = `repeat(auto-fill, minmax(${minWidthPx}px, 1fr))`;
+    }
+
+    function togglePickStatus(id, targetStatus) {
+      const photo = state.photos.find(p => p.id === id);
+      if (!photo || photo.status === 'missing') return;
+      photo.status = photo.status === targetStatus ? 'normal' : targetStatus;
+      renderLighttableGrid();
+      renderLighttableInspector();
+      showToast(`${photo.filename}: status diubah ke ${photo.status.toUpperCase()}`);
+    }
+
+    function setPhotoRating(id, rating) {
+      const photo = state.photos.find(p => p.id === id);
+      if (!photo || photo.status === 'missing') return;
+      photo.rating = photo.rating === rating ? 0 : rating;
+      renderLighttableGrid();
+      renderLighttableInspector();
+    }
+
+    function setPhotoColorLabel(id, color) {
+      const photo = state.photos.find(p => p.id === id);
+      if (!photo) return;
+      photo.colorLabel = color;
+      renderLighttableGrid();
+      renderLighttableInspector();
+    }
+
+    function relinkPhoto(id) {
+      const photo = state.photos.find(p => p.id === id);
+      if (!photo) return;
+      photo.status = 'normal';
+      photo.exif.size = '38.9 MB';
+      photo.tags = ['relinked', 'portrait'];
+      renderLighttableGrid();
+      renderLighttableInspector();
+      showToast(`Berkas ${photo.filename} berhasil dihubungkan kembali!`, 'success');
+    }
+
+    function removePhoto(id) {
+      state.photos = state.photos.filter(p => p.id !== id);
+      if (state.selectedId === id) {
+        state.selectedId = state.photos[0] ? state.photos[0].id : null;
+      }
+      renderLighttableGrid();
+      renderLighttableInspector();
+      showToast('Item bermasalah dihapus dari daftar koleksi.');
+    }
+
+    function addTag(id) {
+      const input = document.getElementById('new-tag-input');
+      const val = input.value.trim().toLowerCase().replace(/\s+/g, '-');
+      if (!val) return;
+      const photo = state.photos.find(p => p.id === id);
+      if (photo && !photo.tags.includes(val)) {
+        photo.tags.push(val);
+        renderLighttableInspector();
+        showToast(`Tag #${val} ditambahkan`);
+      }
+    }
+
+    function removeTag(id, tag) {
+      const photo = state.photos.find(p => p.id === id);
+      if (!photo) return;
+      photo.tags = photo.tags.filter(t => t !== tag);
+      renderLighttableInspector();
+    }
+
+    function applyPresetStyle(id, presetIndex) {
+      const photo = state.photos.find(p => p.id === id);
+      const preset = PRESET_STYLES[presetIndex];
+      if (!photo || !preset) return;
+      photo.edits = { ...preset.edits };
+      photo.history = photo.history.slice(0, photo.historyIndex + 1);
+      photo.history.push({
+        label: `${photo.history.length + 1}. Preset: ${preset.name}`,
+        edits: { ...preset.edits }
+      });
+      photo.historyIndex = photo.history.length - 1;
+      renderLighttableGrid();
+      renderLighttableInspector();
+      showToast(`Preset "${preset.name}" diterapkan ke ${photo.filename}`, 'success');
+    }
+
+    // =========================================================================
+    // MODE SWITCHING & DARKROOM ENGINE
+    // =========================================================================
+    function openPhotoInDarkroom(id) {
+      const photo = state.photos.find(p => p.id === id);
+      if (!photo) return;
+      if (photo.status === 'missing') {
+        showToast('Relink berkas yang hilang terlebih dahulu sebelum mengedit.', 'warning');
+        return;
+      }
+      state.selectedId = id;
+      switchMode('darkroom');
+    }
+
+    function switchMode(newMode) {
+      if (newMode === 'darkroom') {
+        const photo = getSelectedPhoto();
+        if (!photo || photo.status === 'missing') {
+          const validPhoto = state.photos.find(p => p.status !== 'missing');
+          if (!validPhoto) {
+            showToast('Tidak ada foto valid untuk diedit.', 'warning');
+            return;
+          }
+          state.selectedId = validPhoto.id;
+        }
+      }
+
+      state.mode = newMode;
+      const btnLt = document.getElementById('btn-mode-lighttable');
+      const btnDr = document.getElementById('btn-mode-darkroom');
+
+      if (newMode === 'lighttable') {
+        btnLt.className = 'flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-medium transition cursor-pointer bg-elevated text-textPrimary shadow-sm';
+        btnDr.className = 'flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-medium transition cursor-pointer text-textSecondary hover:text-textPrimary';
+
+        document.getElementById('view-lighttable').classList.remove('hidden');
+        document.getElementById('view-darkroom').classList.add('hidden');
+        document.getElementById('left-lighttable').classList.remove('hidden');
+        document.getElementById('left-darkroom').classList.add('hidden');
+        document.getElementById('right-lighttable').classList.remove('hidden');
+        document.getElementById('right-darkroom').classList.add('hidden');
+        document.getElementById('status-grid-zoom-control').classList.remove('md:hidden');
+        document.getElementById('status-grid-zoom-control').classList.add('md:flex');
+
+        renderLighttableGrid();
+        renderLighttableInspector();
+      } else {
+        btnDr.className = 'flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-medium transition cursor-pointer bg-elevated text-textPrimary shadow-sm';
+        btnLt.className = 'flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-medium transition cursor-pointer text-textSecondary hover:text-textPrimary';
+
+        document.getElementById('view-lighttable').classList.add('hidden');
+        document.getElementById('view-darkroom').classList.remove('hidden');
+        document.getElementById('left-lighttable').classList.add('hidden');
+        document.getElementById('left-darkroom').classList.remove('hidden');
+        document.getElementById('right-lighttable').classList.add('hidden');
+        document.getElementById('right-darkroom').classList.remove('hidden');
+        document.getElementById('status-grid-zoom-control').classList.remove('md:flex');
+        document.getElementById('status-grid-zoom-control').classList.add('md:hidden');
+
+        syncDarkroomUI();
+      }
+      updateStatusBar();
+    }
+
+    function syncDarkroomUI() {
+      const photo = getSelectedPhoto();
+      if (!photo) return;
+
+      // Render artwork into main stage & navigator
+      const stageArt = document.getElementById('darkroom-canvas-art');
+      const navArt = document.getElementById('darkroom-navigator-preview');
+      stageArt.innerHTML = ARTWORKS[photo.artKey];
+      navArt.innerHTML = ARTWORKS[photo.artKey];
+
+      // Sync sliders and numerical labels
+      const e = photo.edits;
+      document.getElementById('slider-exposure').value = e.exposure;
+      document.getElementById('val-exposure').textContent = `${(e.exposure / 20).toFixed(2)} EV`;
+
+      document.getElementById('slider-contrast').value = e.contrast;
+      document.getElementById('val-contrast').textContent = `${e.contrast > 0 ? '+' : ''}${e.contrast}%`;
+
+      document.getElementById('slider-highlights').value = e.highlights;
+      document.getElementById('val-highlights').textContent = `${e.highlights > 0 ? '+' : ''}${e.highlights}%`;
+
+      document.getElementById('slider-temp').value = e.temp;
+      document.getElementById('val-temp').textContent = `${5500 + Number(e.temp) * 45} K`;
+
+      document.getElementById('slider-saturation').value = e.saturation;
+      document.getElementById('val-saturation').textContent = `${e.saturation > 0 ? '+' : ''}${e.saturation}%`;
+
+      document.getElementById('slider-warmth').value = e.warmth;
+      document.getElementById('val-warmth').textContent = `${e.warmth}%`;
+
+      document.getElementById('slider-vignette').value = e.vignette;
+      document.getElementById('val-vignette').textContent = `${e.vignette}%`;
+
+      document.getElementById('histogram-exif').textContent = `${photo.exif.iso} · ${photo.exif.aperture} · ${photo.exif.shutter}`;
+
+      applyLiveDarkroomVisuals();
+      renderHistoryStack();
+    }
+
+    function applyLiveDarkroomVisuals() {
+      const photo = getSelectedPhoto();
+      if (!photo) return;
+      const stageArt = document.getElementById('darkroom-canvas-art');
+      const navArt = document.getElementById('darkroom-navigator-preview');
+      const vignetteEl = document.getElementById('darkroom-vignette');
+
+      if (state.isBeforePreview) {
+        stageArt.style.filter = 'none';
+        vignetteEl.style.opacity = '0';
+        return;
+      }
+
+      const cssFilter = computeCssFilter(photo.edits);
+      stageArt.style.filter = cssFilter;
+      navArt.style.filter = cssFilter;
+      vignetteEl.style.opacity = (Number(photo.edits.vignette) / 100).toFixed(2);
+
+      // Update dynamic RGB histogram paths subtly based on exposure & warmth
+      const shift = Number(photo.edits.exposure) * 0.8;
+      const warmShift = Number(photo.edits.temp) * 0.5;
+      document.getElementById('hist-red').setAttribute('d', `M0,70 Q${60 + shift + warmShift},15 ${125 + shift},42 T240,70 Z`);
+      document.getElementById('hist-green').setAttribute('d', `M0,70 Q${80 + shift},18 ${145 + shift},38 T240,70 Z`);
+      document.getElementById('hist-blue').setAttribute('d', `M0,70 Q${95 + shift - warmShift},22 ${165 + shift},32 T240,70 Z`);
+    }
+
+    function updateEditParam(key, rawValue) {
+      const photo = getSelectedPhoto();
+      if (!photo) return;
+      photo.edits[key] = Number(rawValue);
+      syncDarkroomUI();
+    }
+
+    function resetSingleParam(key, defaultVal) {
+      const photo = getSelectedPhoto();
+      if (!photo) return;
+      photo.edits[key] = defaultVal;
+      commitHistory(`Reset ${key}`);
+      syncDarkroomUI();
+    }
+
+    function commitHistory(actionLabel) {
+      const photo = getSelectedPhoto();
+      if (!photo) return;
+      photo.history = photo.history.slice(0, photo.historyIndex + 1);
+      const stepNum = photo.history.length + 1;
+      photo.history.push({
+        label: `${stepNum}. ${actionLabel}`,
+        edits: { ...photo.edits }
+      });
+      photo.historyIndex = photo.history.length - 1;
+      renderHistoryStack();
+    }
+
+    function jumpToHistory(index) {
+      const photo = getSelectedPhoto();
+      if (!photo || !photo.history[index]) return;
+      photo.historyIndex = index;
+      photo.edits = { ...photo.history[index].edits };
+      syncDarkroomUI();
+    }
+
+    function resetDarkroomEdits() {
+      const photo = getSelectedPhoto();
+      if (!photo) return;
+      photo.historyIndex = 0;
+      photo.history = [photo.history[0]];
+      photo.edits = { ...photo.history[0].edits };
+      syncDarkroomUI();
+      showToast('Semua parameter edit dikembalikan ke RAW asli.');
+    }
+
+    function renderHistoryStack() {
+      const photo = getSelectedPhoto();
+      const list = document.getElementById('history-stack-list');
+      if (!photo) return;
+
+      list.innerHTML = photo.history.map((item, idx) => {
+        const isCurrent = idx === photo.historyIndex;
+        const isFuture = idx > photo.historyIndex;
+        return `
+          <li>
+            <button onclick="jumpToHistory(${idx})" class="w-full text-left px-2.5 py-1.5 rounded-md flex items-center justify-between transition cursor-pointer ${isCurrent ? 'bg-accent/20 border border-accent/50 text-textPrimary font-medium' : isFuture ? 'text-textMuted hover:bg-surface' : 'text-textSecondary hover:bg-surface hover:text-textPrimary'}">
+              <span class="truncate">${item.label}</span>
+              ${isCurrent ? '<span class="w-1.5 h-1.5 rounded-full bg-accent shrink-0"></span>' : ''}
+            </button>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function switchEditTab(tabName) {
+      state.editTab = tabName;
+      ['basic', 'color', 'detail'].forEach(t => {
+        const btn = document.getElementById(`tab-edit-${t}`);
+        const panel = document.getElementById(`panel-tab-${t}`);
+        if (t === tabName) {
+          btn.className = 'py-1 rounded bg-elevated text-textPrimary font-medium transition cursor-pointer';
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = 'py-1 rounded text-textSecondary hover:text-textPrimary transition cursor-pointer';
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    function filterDarkroomModules(query) {
+      const q = query.toLowerCase().trim();
+      if (q !== '') {
+        // Show all tabs temporarily when searching
+        ['basic', 'color', 'detail'].forEach(t => document.getElementById(`panel-tab-${t}`).classList.remove('hidden'));
+      } else {
+        switchEditTab(state.editTab);
+      }
+
+      document.querySelectorAll('.module-card').forEach(card => {
+        const keywords = card.dataset.module || '';
+        card.style.display = keywords.includes(q) ? 'block' : 'none';
+      });
+    }
+
+    function toggleBeforePreview(isBefore) {
+      state.isBeforePreview = isBefore;
+      const badge = document.getElementById('before-badge');
+      if (isBefore) {
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+      applyLiveDarkroomVisuals();
+    }
+
+    function toggleDarkroomZoom() {
+      state.darkroomZoomed = !state.darkroomZoomed;
+      const wrapper = document.getElementById('darkroom-stage-wrapper');
+      const btn = document.getElementById('btn-darkroom-zoom');
+      const navBadge = document.getElementById('nav-zoom-badge');
+
+      if (state.darkroomZoomed) {
+        wrapper.style.transform = 'scale(1.35)';
+        btn.textContent = 'Zoom: 135%';
+        navBadge.textContent = 'ZOOM 135%';
+      } else {
+        wrapper.style.transform = 'scale(1)';
+        btn.textContent = 'Zoom: Fit';
+        navBadge.textContent = 'FIT 100%';
+      }
+    }
+
+    // =========================================================================
+    // PANEL TOGGLES, MODALS & KEYBOARD SHORTCUTS
+    // =========================================================================
+    function togglePanel(side) {
+      const el = document.getElementById(side === 'left' ? 'left-sidebar' : 'right-sidebar');
+      el.classList.toggle('hidden');
+    }
+
+    function openImportModal() {
+      document.getElementById('modal-import').classList.remove('hidden');
+    }
+
+    function openExportModal() {
+      const photo = getSelectedPhoto();
+      if (!photo) return;
+      document.getElementById('export-target-name').textContent = photo.filename;
+      document.getElementById('modal-export').classList.remove('hidden');
+    }
+
+    function closeModals() {
+      document.getElementById('modal-import').classList.add('hidden');
+      document.getElementById('modal-export').classList.add('hidden');
+    }
+
+    function importSamplePhoto(filename, artKey) {
+      if (state.photos.some(p => p.filename === filename)) {
+        showToast(`${filename} sudah ada di dalam koleksi.`, 'warning');
+        closeModals();
+        return;
+      }
+      const newId = 'img-' + Date.now();
+      state.photos.push({
+        id: newId,
+        filename: filename,
+        folder: 'o:\\Lab',
+        artKey: artKey,
+        status: 'picked',
+        rating: 4,
+        colorLabel: 'purple',
+        tags: ['new-import', 'raw'],
+        exif: {
+          camera: 'Sony A7 IV',
+          lens: 'FE 24-70mm F2.8 GM II',
+          iso: 'ISO 100',
+          shutter: '1/320s',
+          aperture: 'f/4.0',
+          dimensions: '7008 × 4672 px',
+          size: '31.8 MB'
+        },
+        edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 },
+        history: [{ label: '1. Import RAW Asli', edits: { exposure: 0, contrast: 0, highlights: 0, temp: 0, saturation: 0, warmth: 0, vignette: 0 } }],
+        historyIndex: 0
+      });
+      state.selectedId = newId;
+      closeModals();
+      renderLighttableGrid();
+      renderLighttableInspector();
+      showToast(`Berhasil mengimpor ${filename} ke o:\\Lab`, 'success');
+    }
+
+    function executeExport() {
+      const photo = getSelectedPhoto();
+      const fmt = document.getElementById('export-format').value;
+      closeModals();
+      if (photo) {
+        const outName = photo.filename.replace('.RAW', '.' + fmt.toLowerCase());
+        showToast(`Export selesai: ${outName} disimpan ke o:\\Lab\\Exports`, 'success');
+      }
+    }
+
+    // Keyboard shortcuts (P = Pick, X = Reject, 1-5 = Rating, D = Darkroom, Esc = Lighttable/Close Modal)
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      const photo = getSelectedPhoto();
+
+      if (e.key === 'Escape') {
+        closeModals();
+        if (state.mode === 'darkroom') switchMode('lighttable');
+      } else if ((e.key === 'd' || e.key === 'D') && photo) {
+        switchMode(state.mode === 'lighttable' ? 'darkroom' : 'lighttable');
+      } else if ((e.key === 'p' || e.key === 'P') && photo && state.mode === 'lighttable') {
+        togglePickStatus(photo.id, 'picked');
+      } else if ((e.key === 'x' || e.key === 'X') && photo && state.mode === 'lighttable') {
+        togglePickStatus(photo.id, 'rejected');
+      } else if (['1', '2', '3', '4', '5'].includes(e.key) && photo && state.mode === 'lighttable') {
+        setPhotoRating(photo.id, Number(e.key));
+      }
+    });
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderLighttableGrid();
+      renderLighttableInspector();
+    });
+  </script>
+</body>
+</html>
